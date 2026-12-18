@@ -1,6 +1,6 @@
 # Campus Food
 
-Campus Food lets PUP students order from the campus food stalls ahead of time. They choose a stall and their food, pick a pickup time today, and pay with GCash or cash. Stall owners get a live order queue and manage their own menu. Students stop queuing during short breaks, and stalls stop overselling.
+Campus Food lets students order from the campus food stalls ahead of time. They choose a stall and their food, pick a pickup time today, and pay with GCash or cash. Stall owners get a live order queue, their menu and sales reports, and the cafeteria office watches every stall. Students stop queuing during short breaks, and stalls stop overselling.
 
 **Live site:** https://campus-food-webapp.onrender.com (free plan: the first visit after 15 idle minutes takes about a minute to wake up)
 
@@ -11,29 +11,32 @@ Campus Food lets PUP students order from the campus food stalls ahead of time. T
 ```
  Browser (HTML / CSS / JavaScript)          ASP.NET Core Web API (C#)                PostgreSQL
  ─────────────────────────────────          ─────────────────────────                ──────────
- index.html + js/app.js (hash router)        Controllers  /api/...                     schema campus_food
- views: stalls, menu, cart, orders,   fetch  ├─ AuthController      cookie login      tables, CHECKs, FKs
-        vendor queue, vendor menu   ───────► ├─ StallsController   LINQ reads  ─────► triggers (rules, audit)
- js/api.js: one fetch() wrapper     ◄─────── ├─ CartController     EF CRUD     EF    stored procedures
- JSON in, JSON out, status codes      JSON   ├─ OrdersController   procedures  Core  (checkout, payments,
-                                             └─ VendorController   EF CRUD +         order status)
-                                             CampusFoodContext (DbContext)
+ index.html + js/app.js (router)             Controllers  /api/...                     schema campus_food
+ js/pages: customer, vendor, admin   fetch   ├─ Auth, Account      cookie login      tables, CHECKs, FKs
+ js/ui.js: icons, cards, tickets   ───────►  ├─ Stalls, Pages      LINQ + views ────► triggers (rules, audit)
+ js/core.js: one fetch() wrapper   ◄───────  ├─ Cart, Vendor       EF CRUD      EF   stored procedures
+ JSON in, JSON out, status codes     JSON    ├─ Orders, StaffOrders procedures  Core (checkout, payments,
+                                             └─ StallOwner, Admin  procedures +      order status, reports)
+                                             CampusFoodContext (DbContext)        views
 ```
 
-- The frontend is one HTML page. `js/app.js` swaps the view when the `#/address` changes, so the page never reloads, and every action is a `fetch()` call to `/api/...`.
+- The frontend is one HTML page. `js/app.js` reads the address (`/stall/6`, `/vendor/sales`...) with the History API and draws the matching page, so the page never reloads. Every action is a `fetch()` call to `/api/...`, and the live screens (order tracking, the stall's queue) refresh by themselves.
 - The API uses **EF Core** for reads (LINQ: `Where`, `Select`, `ToListAsync`, `FirstOrDefaultAsync`) and simple writes: cart lines, and the stall's menu items (`Add`, `Update`, `Remove`, `SaveChangesAsync`).
-- Writes that lock rows and move stock or money call the database's **stored procedures** through EF Core's connection: checkout, GCash payment, order status, cash collection and cancel. The database enforces the rules for every client, so two students can never buy the last serving.
+- Writes that lock rows and move stock or money call the database's **stored procedures** through EF Core's connection: checkout, GCash payment, order status, cash collection, cancel, pausing a stall, servings and photos. The database enforces the rules for every client, so two students can never buy the last serving.
+- Reports and page data come from the database's **views** (sales per day, best sellers, peak hours, no-shows, audit trail), read with parameterized SQL on the same connection.
 - The API connects as `app_api`, a database account that has only the privileges this API needs ([database/app_api.sql](database/app_api.sql)).
 
 ## Features
 
-| Customer | Stall owner |
-|---|---|
-| Browse stalls (open or closed now) and search them | Live order queue that refreshes every 10 seconds |
-| Menu with category filters, photos and servings left | Confirm GCash payments, mark orders Preparing, Ready, Picked up |
-| Cart: add, change quantity, remove | Collect cash and see the change, mark no-shows, cancel |
-| Checkout per stall with a pickup time and GCash or cash | Menu: add, edit, turn on/off and remove items |
-| Pay with GCash (QR code + reference number), track the order live, cancel while Pending | Today's finished orders |
+| Customer | Stall owner | Cafeteria office (admin) |
+|---|---|---|
+| Browse and search stalls and dishes by category | Live order queue that refreshes itself, with sound alerts | Sales dashboard: per day, per stall, peak hours, top items |
+| Stall menus with photos and servings left | Confirm GCash payments, mark orders Preparing, Ready, Picked up | Live orders of every stall, with the same actions |
+| Cart: add, change quantity, remove | Collect cash and see the change, mark no-shows, cancel | Open or close any stall |
+| Checkout per stall with a pickup time and GCash or cash | Pause new orders, open or close the stall | Customers: unclaimed orders, lift the cash penalty |
+| Pay with GCash (QR code + reference number + screenshot) | Menu: add, edit, photos, servings, sold out, hide | Audit log of every change, written by triggers |
+| Track the order live, cancel while Pending, order history | Order history and sales reports with CSV export | CSV export |
+| Account page and password change | Stall settings: hours, limits, GCash number and QR code | |
 
 ## REST API
 
@@ -69,6 +72,16 @@ Every answer is JSON. Errors always look like `{ "error": "message for the user"
 | POST | `/api/vendor/orders/{id}/confirm-gcash` | vendor | 200 | 409 |
 | POST | `/api/vendor/orders/{id}/collect-cash` | vendor | 200 change | 400, 409 |
 | POST | `/api/vendor/orders/{id}/cancel` | vendor | 200 | 409 |
+| POST | `/api/staff/orders/{id}/action` | vendor, admin | 200 | 400, 404, 409 |
+| GET | `/api/vendor/queue`, `history`, `sales`, `menu-page`, `settings` | vendor | 200 (CSV with `export=`) | 401, 403 |
+| POST/PUT | `/api/vendor/stall/pause`, `open`, `limits`, `details`, `qr` | vendor | 200 | 400, 409 |
+| PUT/DELETE | `/api/vendor/menu/{id}/stock`, `visibility`, `photo`, `picture` | vendor | 200 | 400, 404 |
+| GET | `/api/admin/dashboard`, `orders`, `stalls`, `customers`, `audit` | admin | 200 (CSV with `export=csv`) | 401, 403 |
+| POST | `/api/admin/stalls/{id}/open`, `/api/admin/customers/{id}/lift-penalty` | admin | 200 | 404, 409 |
+| GET | `/api/session`, `/api/pages/home`, `/api/pages/stall/{id}` | anyone | 200 | 404 |
+| GET | `/api/pages/checkout`, `orders`, `order/{id}`, `account` | logged in | 200 | 401, 404 |
+| POST | `/api/account/password` | logged in | 200 | 400, 403 |
+| GET | `/api/status?order=` or `?scope=` | logged in | 200 version (live refresh) | 401 |
 
 How errors become status codes ([Infrastructure/ApiErrors.cs](CampusFood.Api/Infrastructure/ApiErrors.cs)):
 - A failed `[Required]`, `[Range]` or `[RegularExpression]` check is **400**.
@@ -86,15 +99,15 @@ CampusFood.Api/
   Data/CampusFoodContext.cs   DbContext scaffolded from the database (do not edit, re-scaffold)
   Data/CampusFoodContext.Custom.cs   our additions to the model (partial class)
   Data/Db.cs                  transaction helper (audit user) and stored-procedure calls
+  Data/Sql.cs, Stalls.cs      parameterized reads from the views, stall summaries and pickup times
   Models/Entities/            entity classes scaffolded from the tables
   Models/Requests.cs          request bodies with validation attributes
   Models/Dtos.cs              response shapes (LINQ projections)
-  wwwroot/                    the frontend: index.html, css/app.css, js/*.js, menu photos
+  wwwroot/                    the frontend: index.html, css/style.css, js/ (core, ui, app, pages/), menu photos
 database/
   campus_food.sql             tables, constraints, triggers, procedures, views, sample data
   app_api.sql                 the API's database account and its privileges
-tests/api-test.mjs            end-to-end test of every endpoint (58 checks)
-docs/presentation/            slides, script, Q&A preparation, readiness checklist
+tests/api-test.mjs            end-to-end test of every endpoint (74 checks)
 ```
 
 ## Run it locally
