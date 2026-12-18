@@ -1,0 +1,20 @@
+# Build output
+bin/
+obj/
+publish/
+
+# IDE and OS
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Secrets: the connection string lives in user secrets or environment variables
+.env
+appsettings.*.local.json
+
+# Office lock files
+~$*
