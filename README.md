@@ -2,6 +2,8 @@
 
 Campus Food lets PUP students order from the campus food stalls ahead of time. They choose a stall and their food, pick a pickup time today, and pay with GCash or cash. Stall owners get a live order queue and manage their own menu. Students stop queuing during short breaks, and stalls stop overselling.
 
+**Live site:** https://campus-food-webapp.onrender.com (free plan: the first visit after 15 idle minutes takes about a minute to wake up)
+
 **Stack:** HTML5, CSS3 and vanilla JavaScript (ES modules, `fetch`), an ASP.NET Core 10 Web API in C#, Entity Framework Core 10 (Database-First, Npgsql), PostgreSQL (Supabase).
 
 ## Architecture
