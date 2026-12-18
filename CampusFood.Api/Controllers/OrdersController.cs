@@ -15,7 +15,7 @@ namespace CampusFood.Api.Controllers;
 [ApiController]
 [Route("api/orders")]
 [Authorize(Roles = "customer")]
-public sealed class OrdersController(CampusFoodContext db) : ControllerBase
+public sealed class OrdersController(CampusFoodContext db, IConfiguration config) : ControllerBase
 {
     // GET /api/orders  ->  200 [ OrderDto ]  (newest first, last 30 days)
     [HttpGet]
@@ -54,16 +54,27 @@ public sealed class OrdersController(CampusFoodContext db) : ControllerBase
         var orderId = (int)row[0]!;
         return CreatedAtAction(nameof(GetOne), new { id = orderId },
             new { orderId, message = req.Method == "gcash"
-                ? "Order placed. Send the GCash payment within 15 minutes, then enter the reference number."
-                : "Order placed. Pay in cash when you pick it up." });
+                ? $"Order #{orderId} placed. Send your GCash payment within 15 minutes to keep it."
+                : $"Order #{orderId} placed. Pay in cash when you pick it up." });
     }
 
-    // POST /api/orders/{id}/gcash  { refNo, payerMobile }  ->  200 | 400 | 404 | 409
+    // POST /api/orders/{id}/gcash  { refNo, payerMobile, receipt? }  ->  200 | 400 | 404 | 409
+    // The screenshot is stored in the database (payment_receipts); only the
+    // stall and the admin can open it. The public demo never stores one.
     [HttpPost("{id:int}/gcash")]
     public async Task<IActionResult> SubmitGcash(int id, GcashRequest req)
     {
-        await db.CallAsync("sp_submit_gcash", [id, User.UserId(), req.RefNo, req.PayerMobile, null, null]);
-        return Ok(new { orderId = id, message = $"Payment details sent (ref. {req.RefNo}). Waiting for the stall to confirm." });
+        string? mime = null, b64 = null;
+        if (!string.IsNullOrEmpty(req.Receipt) && !config.GetValue<bool>("Demo:Enabled"))
+        {
+            (mime, b64, var error) = Uploads.Read(req.Receipt, 3 * 1024 * 1024, "screenshot");
+            if (error is not null)
+            {
+                return ApiErrors.Result(400, error);
+            }
+        }
+        await db.CallAsync("sp_submit_gcash", [id, User.UserId(), req.RefNo, req.PayerMobile, mime, b64]);
+        return Ok(new { orderId = id, message = "Payment details sent. The stall will confirm your GCash payment shortly." });
     }
 
     // POST /api/orders/{id}/cancel  { reason? }  ->  200 | 404 | 409
@@ -71,6 +82,6 @@ public sealed class OrdersController(CampusFoodContext db) : ControllerBase
     public async Task<IActionResult> Cancel(int id, CancelRequest req)
     {
         await db.CallAsync("sp_cancel_order", [id, User.UserId(), string.IsNullOrWhiteSpace(req.Reason) ? "Cancelled by customer" : req.Reason.Trim()]);
-        return Ok(new { orderId = id, message = "Order cancelled." });
+        return Ok(new { orderId = id, message = $"Order #{id} cancelled. Reserved items were returned to the stall." });
     }
 }

@@ -174,6 +174,40 @@ check('customer cancels a Pending order -> 200', r.status === 200, JSON.stringif
 r = await ana('POST', `/api/orders/${cashId}/cancel`, {});
 check('cancel twice -> 4xx', r.status >= 400 && r.status < 500, `${r.status}`);
 
+// ---------------------------------------------------------------- page data (the website's screens)
+r = await anon('GET', '/api/session');
+check('session for a visitor -> no user', r.status === 200 && r.json.user === null);
+r = await anon('GET', '/api/pages/home?q=silog');
+check('home search -> dishes', r.status === 200 && r.json.results.length > 0);
+r = await anon('GET', `/api/pages/stall/${owl.vendorId}`);
+check('stall page -> stall + items', r.status === 200 && r.json.stall.vendor_id === owl.vendorId && r.json.items.length > 0);
+r = await anon('GET', '/api/pages/checkout');
+check('checkout without login -> 401', r.status === 401);
+r = await ana('GET', '/api/session');
+check('session for Ana -> customer', r.json.user?.role === 'customer');
+r = await ana('GET', '/api/pages/checkout');
+check('checkout page -> 200', r.status === 200 && Array.isArray(r.json.lines));
+r = await ana('GET', `/api/pages/order/${cashId}`);
+check('order page for its customer -> 200', r.status === 200 && r.json.isOwner === true);
+r = await ben('GET', `/api/pages/order/${cashId}`);
+check('another stall cannot open the order -> 404', r.status === 404);
+r = await ana('GET', '/api/pages/orders?show=past');
+check('my past orders -> 200', r.status === 200 && r.json.orders.length > 0);
+r = await ana('GET', '/api/vendor/queue');
+check('customer cannot open the stall queue -> 403', r.status === 403);
+r = await marco('GET', '/api/vendor/queue');
+check('stall queue -> 200', r.status === 200 && Array.isArray(r.json.queue));
+r = await marco('GET', '/api/status?scope=vendor');
+check('stall live status has the latest order', r.status === 200 && typeof r.json.latest === 'number');
+r = await marco('GET', '/api/vendor/sales?range=30');
+check('sales report -> 200', r.status === 200 && r.json.range === '30');
+r = await marco('GET', '/api/vendor/history?export=csv');
+check('order history CSV', r.status === 200 && r.headers.get('content-type')?.startsWith('text/csv'));
+r = await marco('GET', '/api/admin/dashboard');
+check('stall owner cannot open the admin dashboard -> 403', r.status === 403);
+r = await anon('GET', '/vendor/sales');
+check('website page address -> index.html', r.status === 200 && String(r.json).includes('<!DOCTYPE html>'));
+
 // ---------------------------------------------------------------- logout
 r = await ana('POST', '/api/auth/logout');
 check('logout -> 204', r.status === 204);

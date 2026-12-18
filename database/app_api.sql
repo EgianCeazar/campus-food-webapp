@@ -63,3 +63,25 @@ GRANT EXECUTE ON PROCEDURE
     sp_checkout, sp_submit_gcash, sp_confirm_gcash,
     sp_update_order_status, sp_collect_cash, sp_cancel_order
     TO app_api;
+
+-- Stall owner and admin actions: stored procedures only. Each one checks that
+-- the user may manage that stall (or is an admin) and writes the audit log.
+GRANT EXECUTE ON PROCEDURE
+    sp_change_password,
+    sp_pause_stall, sp_set_stall_open, sp_set_order_limits, sp_update_stall,
+    sp_set_stock, sp_update_menu_item,
+    sp_set_item_photo, sp_remove_item_photo, sp_set_item_picture,
+    sp_set_gcash_qr, sp_remove_gcash_qr,
+    sp_lift_penalty
+    TO app_api;
+
+-- Read: the views the site's pages are built from. A view runs with its
+-- owner's rights, so the API sees only the columns each view chooses to show.
+GRANT SELECT ON
+    vw_user_profile, vw_public_menu, vw_customer_cart, vw_customer_orders,
+    vw_order_receipt, vw_vendor_order_queue, vw_vendor_order_history,
+    vw_payment_receipts, vw_audit_trail, vw_stalls, vw_vendor_menu,
+    vw_categories, vw_pickup_slot_load, vw_menu_item_photos, vw_gcash_qr,
+    vw_report_best_sellers, vw_report_peak_hours, vw_report_stall_revenue,
+    vw_report_no_show_rate, vw_report_item_sales_daily, vw_report_stall_hourly
+    TO app_api;

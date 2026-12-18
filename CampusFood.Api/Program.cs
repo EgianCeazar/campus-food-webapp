@@ -93,6 +93,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 var app = builder.Build();
+Sql.WebRoot = app.Environment.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot");
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler(errorApp => errorApp.Run(ctx =>
@@ -125,5 +126,9 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapGet("/health", () => Results.Text("ok"));
+// The site's pages (/stall/3, /vendor/sales...) are drawn by the frontend:
+// any other path that is not an API call or a file gets index.html.
+app.MapFallback("/api/{**rest}", (HttpContext ctx) => ApiErrors.WriteAsync(ctx, 404, "Not found."));
+app.MapFallbackToFile("index.html");
 
 app.Run();

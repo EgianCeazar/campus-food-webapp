@@ -16,11 +16,12 @@ public sealed record RegisterRequest(
     string FullName,
     [Required(ErrorMessage = "Enter your email."), EmailAddress(ErrorMessage = "Enter a valid email."), MaxLength(100)]
     string Email,
-    [RegularExpression(@"^\d{4}-\d{5}-[A-Z]{2}-\d$", ErrorMessage = "Student number looks like 2023-00123-MN-0.")]
+    [RegularExpression(@"^[0-9A-Za-z-]{4,20}$", ErrorMessage = "Student number may only contain letters, digits and dashes.")]
     string? StudentNo,
     [RegularExpression(@"^09\d{9}$", ErrorMessage = "Mobile number is 11 digits and starts with 09.")]
     string? MobileNo,
-    [Required(ErrorMessage = "Choose a password."), MinLength(8, ErrorMessage = "Password needs at least 8 characters."), MaxLength(72)]
+    [Required(ErrorMessage = "Choose a password."), MaxLength(72),
+     RegularExpression(@"^(?=.*[A-Za-z])(?=.*\d).{8,}$", ErrorMessage = "Password must be at least 8 characters with at least one letter and one number.")]
     string Password);
 
 public sealed record AddToCartRequest(
@@ -37,7 +38,8 @@ public sealed record CheckoutRequest(
 
 public sealed record GcashRequest(
     [Required, RegularExpression(@"^\d{13}$", ErrorMessage = "A GCash reference number has exactly 13 digits.")] string RefNo,
-    [Required, RegularExpression(@"^09\d{9}$", ErrorMessage = "Your GCash number is 11 digits and starts with 09.")] string PayerMobile);
+    [Required, RegularExpression(@"^09\d{9}$", ErrorMessage = "Your GCash number is 11 digits and starts with 09.")] string PayerMobile,
+    string? Receipt = null);   // optional screenshot of the GCash receipt, base64 (JPG, PNG or WebP, 3 MB)
 
 public sealed record CancelRequest(
     [MaxLength(200, ErrorMessage = "Keep the reason under 200 characters.")] string? Reason);

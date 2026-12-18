@@ -73,11 +73,11 @@ public sealed class CartController(CampusFoodContext db) : ControllerBase
         {
             db.CartItems.Add(new CartItem { UserId = userId, ItemId = req.ItemId, Quantity = req.Quantity });
             await db.SaveChangesAsync();   // INSERT INTO cart_items ... (the trigger checks it)
-            return StatusCode(201, new { itemId = req.ItemId, quantity = newQty, message = $"{item.ItemName} added to your cart." });
+            return StatusCode(201, new { itemId = req.ItemId, quantity = newQty, message = $"Added {item.ItemName} to your order." });
         }
         line.Quantity = newQty;
         await db.SaveChangesAsync();       // UPDATE cart_items SET quantity = ...
-        return Ok(new { itemId = req.ItemId, quantity = newQty, message = $"{item.ItemName}: {newQty} in your cart." });
+        return Ok(new { itemId = req.ItemId, quantity = newQty, message = $"Added {item.ItemName} to your order." });
     }
 
     // PUT /api/cart/{itemId}  { quantity }  ->  200 | 404 | 409

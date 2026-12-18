@@ -91,10 +91,13 @@ public sealed class AuthController(CampusFoodContext db) : ControllerBase
             {
                 new { role = "customer", label = "Customer", name = "Ana Reyes", email = "ana.reyes@email.com" },
                 new { role = "customer", label = "Customer, cash suspended", name = "Juan Dela Cruz", email = "juan.delacruz@email.com" },
-                new { role = "vendor", label = "Night Owl 24/7 Kiosk (open all day)", name = "Marco Garcia", email = "marco.garcia@email.com" },
+                new { role = "vendor", label = "Night Owl 24/7 Kiosk · open all day", name = "Marco Garcia", email = "marco.garcia@email.com" },
                 new { role = "vendor", label = "Kuya Ben's Silogan", name = "Benjamin Cruz", email = "ben.cruz@email.com" },
                 new { role = "vendor", label = "Lola Nena's Lutong Bahay", name = "Nena Villanueva", email = "nena.villanueva@email.com" },
+                new { role = "vendor", label = "Mang Tonyo's Pancitan", name = "Antonio Ramos", email = "tonyo.ramos@email.com" },
+                new { role = "vendor", label = "Sip & Snack Kiosk", name = "Carla Mendoza", email = "carla.mendoza@email.com" },
                 new { role = "vendor", label = "Halo-Halo Corner", name = "Rosario Bautista", email = "rosario.bautista@email.com" },
+                new { role = "admin", label = "Cafeteria admin", name = "Elena Navarro", email = "admin.elena@email.com" },
             },
         });
     }
